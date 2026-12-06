@@ -1,6 +1,6 @@
 +++
 title = "Notes de cour"
-weight = 10
+weight = 2
 
 +++
 

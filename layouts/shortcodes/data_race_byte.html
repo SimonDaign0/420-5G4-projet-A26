@@ -1,19 +1,6 @@
 <div class="race-sim" id="race-sim-{{ .Ordinal }}">
     <div class="race-controls">
-        <button type="button" data-action="play">Lecture / Pause</button>
-        <button type="button" data-action="step">Pas à pas</button>
-        <button type="button" data-action="reset">Réinitialiser</button>
-        <label>
-            Vitesse :
-            <input
-                type="range"
-                min="200"
-                max="1400"
-                step="50"
-                value="650"
-                data-action="speed"
-            />
-        </label>
+        <button type="button" data-action="main">Lecture</button>
     </div>
 
     <div class="race-stage" data-role="stage">
@@ -186,6 +173,7 @@
 <script>
     (() => {
         const root = document.getElementById("race-sim-{{ .Ordinal }}");
+        const mainBtn = root.querySelector('[data-action="main"]');
         const bitsEl = root.querySelector('[data-role="bits"]');
         const writerEl = root.querySelector('[data-role="writer"]');
         const readerEl = root.querySelector('[data-role="reader"]');
@@ -193,12 +181,14 @@
         const readerSub = root.querySelector('[data-role="reader-sub"]');
         const readValEl = root.querySelector('[data-role="read-val"]');
         const logEl = root.querySelector('[data-role="log"]');
-        const speedInput = root.querySelector('[data-action="speed"]');
 
+        const stepDelay = 650;
         let currentBits = [0, 0, 0, 0, 0, 0, 0, 0];
         let stepIndex = 0;
         let timer = null;
+        let finished = false;
 
+        // Ends right when the reader performs the torn read so the state freezes on corruption
         const timeline = [
             {
                 actor: "write",
@@ -226,35 +216,7 @@
             },
             {
                 actor: "read",
-                msg: "Le lecteur arrive par la droite pendant que l'écrivain écrit -> lecture déchirée (torn read) !",
-            },
-            {
-                actor: "write",
-                bit: 4,
-                val: 0,
-                msg: "L'écrivain continue -> écrit le bit 3 = 0",
-            },
-            {
-                actor: "write",
-                bit: 5,
-                val: 1,
-                msg: "L'écrivain écrit le bit 2 = 1",
-            },
-            {
-                actor: "write",
-                bit: 6,
-                val: 0,
-                msg: "L'écrivain écrit le bit 1 = 0",
-            },
-            {
-                actor: "write",
-                bit: 7,
-                val: 0,
-                msg: "L'écrivain écrit le bit 0 = 0 (écriture terminée)",
-            },
-            {
-                actor: "read",
-                msg: "Le lecteur approche par la droite -> lit la valeur complète 0xB4",
+                msg: "Le lecteur lit pendant l'écriture -> lecture déchirée (torn read), figé sur la corruption !",
             },
         ];
 
@@ -269,9 +231,6 @@
                 readerEl.style.transform = readerParked;
             } else if (state === "read-mid-write") {
                 writerEl.style.transform = writerEngaged;
-                readerEl.style.transform = readerEngaged;
-            } else if (state === "read-done") {
-                writerEl.style.transform = writerParked;
                 readerEl.style.transform = readerEngaged;
             } else {
                 writerEl.style.transform = writerParked;
@@ -291,11 +250,8 @@
         }
 
         function stepOnce() {
-            if (stepIndex >= timeline.length) {
+            if (stepIndex >= timeline.length || finished) {
                 stop();
-                setPositions(null);
-                writerSub.textContent = "Terminé";
-                readerSub.textContent = "Terminé";
                 return;
             }
 
@@ -313,14 +269,15 @@
                 const decVal = parseInt(binStr, 2);
                 const hexVal =
                     "0x" + decVal.toString(16).toUpperCase().padStart(2, "0");
-                const midWrite = stepIndex <= 5;
-                setPositions(midWrite ? "read-mid-write" : "read-done");
-                writerSub.textContent = midWrite
-                    ? "Écrit toujours !"
-                    : "Terminé";
-                readerSub.textContent = `Lu ${hexVal}`;
+
+                stop();
+                finished = true;
+                mainBtn.textContent = "Réinitialiser";
+                setPositions("read-mid-write");
+                writerSub.textContent = "Figé (mi-écriture)";
+                readerSub.textContent = `Figé : lu ${hexVal}`;
                 readValEl.textContent = `0b${binStr} (${hexVal} / ${decVal})`;
-                logEl.style.color = decVal === 180 ? "#1a7f37" : "#cf222e";
+                logEl.style.color = "#cf222e";
                 logEl.textContent = ev.msg;
                 renderBits(null, null);
                 bitsEl
@@ -330,21 +287,28 @@
         }
 
         function start() {
-            if (timer) return;
-            if (stepIndex >= timeline.length) reset();
+            if (timer || finished) return;
+            mainBtn.textContent = "Pause";
             stepOnce();
-            timer = setInterval(stepOnce, Number(speedInput.value));
+            if (!finished && stepIndex < timeline.length) {
+                timer = setInterval(stepOnce, stepDelay);
+            }
         }
 
         function stop() {
             clearInterval(timer);
             timer = null;
+            if (!finished) {
+                mainBtn.textContent = "Lecture";
+            }
         }
 
         function reset() {
             stop();
+            finished = false;
             currentBits = [0, 0, 0, 0, 0, 0, 0, 0];
             stepIndex = 0;
+            mainBtn.textContent = "Lecture";
             setPositions(null);
             writerSub.textContent = "Thread A (Gauche)";
             readerSub.textContent = "Thread B (Droite)";
@@ -353,26 +317,12 @@
             renderBits();
         }
 
-        root.querySelector('[data-action="play"]').addEventListener(
-            "click",
-            () => {
-                timer ? stop() : start();
-            },
-        );
-        root.querySelector('[data-action="step"]').addEventListener(
-            "click",
-            () => {
+        mainBtn.addEventListener("click", () => {
+            if (finished) {
+                reset();
+            } else if (timer) {
                 stop();
-                stepOnce();
-            },
-        );
-        root.querySelector('[data-action="reset"]').addEventListener(
-            "click",
-            reset,
-        );
-        speedInput.addEventListener("input", () => {
-            if (timer) {
-                stop();
+            } else {
                 start();
             }
         });
