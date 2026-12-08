@@ -5,33 +5,35 @@ weight = 3
 
 ## Endormir un thread
 
-Utilisant Futex, commencon par essayer simplement d'endormir un thread.
+En utilisant Futex, commençons par essayer simplement d'endormir un thread.
 
-Si ce n'est pas deja fait, ajouter la crate libs c avec `cargo add libc`.
-Nous allons aussi faire en sorte que notre programme ne compile pas si la plateforme de compilation n'est pas linux puisque ces syscalls sont plateforme specifique.
+Si ce n'est pas déjà fait, ajoutez la crate `libc` avec `cargo add libc`.
+Nous allons aussi faire en sorte que notre programme ne compile pas si la plateforme de compilation n'est pas Linux, puisque ces syscalls sont spécifiques à la plateforme.
 
-inserer ces lignes au top de votre main.rs.
+Insérez ces lignes en haut de votre fichier `main.rs`.
 
 ```rs
 #[cfg(not(target_os = "linux"))]
-compile_error!("Plateforme linux supporte seulement!");
+compile_error!("Plateforme linux supporté seulement!");
 ```
 
-Daccord, donc pour commencer, lisons la signature du syscall en ouvran `man futex` dans un terminal.
+D'accord, donc pour commencer, lisons la signature du syscall en ouvrant `man futex` dans un terminal.
 
-En regardant le synopsis on peut voir que tous les appel futex partagent les meme 3 premiers arguments.
+En regardant le synopsis, on peut voir que tous les appels futex partagent les mêmes 3 premiers arguments.
 
 ```console
 long syscall(SYS_futex, uint32_t *uaddr, int op, ...);
 ```
 
-Ces arguments sont:
+Ces arguments sont :
 
-1. Le numero du futex syscall: (202 sur x86_64)
+1. Le numéro du syscall futex (202 sur `x86_64`)
+
 2. L'adresse d'un `AtomicU32`
-3. L'operation futex qu'on veut utiliser
 
-Petit rappel des types de futex call
+3. L'opération futex qu'on veut utiliser
+
+Petit rappel des types d'appels futex :
 
 ```console
     FUTEX_WAIT(2const)
@@ -44,7 +46,7 @@ Petit rappel des types de futex call
     FUTEX_WAKE_BITSET(2const)
 ```
 
-commecons par un remplir les arguments de base en rust dans notre fonction.
+Commençons par remplir les arguments de base en Rust dans notre fonction.
 
 ```rs
 use std::sync::atomic::AtomicU32;
@@ -61,19 +63,20 @@ pub fn wait(a: &AtomicU32) {
 }
 ```
 
-Ensuite, regardons les argument specifiquement pour futex_wait
+Ensuite, regardons les arguments spécifiquement pour `futex_wait` :
 
 ```console
 FUTEX_WAIT(2const)
 ```
 
-Les autres arguments varie selon le type de Futex, mais dans ce cas, il prend 2 arguent suplementaire.
+Les autres arguments varient selon le type de Futex, mais dans ce cas, il prend 2 arguments supplémentaires.
 
-4. Un entier qui determine si le thread est elligible pour se reveiller en comparant a la variable atomique en parametre dans le 2e parametre du syscall.
-   Par exemple, si ce 4e parametre est egal a 0 et l'atomique est aussi egal a 0 et ce thread resoit une requete de wake, il va l'ignorer. Par contre, si elle est differente, il va se reveiller. Nous allons bientot voir un exemple.
-5. Un pointeur vers un temps specifique qui signifie le timeout qui peut eveiller le thread si'il n'a pas ete eveille par une autre source. Si ce pointer est null, le thread n'a pas de timeout
+4. Un entier qui détermine si le thread est éligible pour se réveiller en comparant à la variable atomique passée dans le 2e paramètre du syscall.
+   Par exemple, si ce 4e paramètre est égal à `0` et que l'atomique est aussi égal à `0` et que ce thread reçoit une requête de wake, il va l'ignorer. Par contre, si elle est différente, il va se réveiller. Nous allons bientôt voir un exemple.
 
-Voici l'implementation equivalente de sleep.
+5. Un pointeur vers un temps spécifique qui signifie le _timeout_ qui peut réveiller le thread s'il n'a pas été réveillé par une autre source. Si ce pointeur est null, le thread n'a pas de _timeout_.
+
+Voici l'implémentation équivalente de `sleep`.
 
 ```rs
 pub fn wait(a: &AtomicU32, expected: u32 ,timeout: Duration) {
@@ -94,7 +97,7 @@ pub fn wait(a: &AtomicU32, expected: u32 ,timeout: Duration) {
 }
 ```
 
-Essayon de l'utiliser dans notre programme.
+Essayons de l'utiliser dans notre programme.
 
 ```rs
 fn main() {
@@ -103,17 +106,17 @@ fn main() {
 
     wait(&a, expected, Duration::from_secs(5));
 
-    println!("5 secondes ecoulee");
+    println!("5 secondes écoulée");
 }
 ```
 
-Nous avons maintenant une version equivalent a `std::thread::sleep`. Pour la rendre identique, on peut copier notre wait et enelver les arguments qu'on n'a pas besoin pour les hard code dans le syscall.
+Nous avons maintenant une version équivalente à `std::thread::sleep`. Pour la rendre identique, on peut copier notre `wait` et enlever les arguments dont on n'a pas besoin pour les _hardcoder_ dans le syscall.
 
 ```rs
 fn main() {
     //thread::sleep(Duration::from_secs(5));
     sleep(Duration::from_secs(5));
-    println!("5 secondes ecoulee");
+    println!("5 secondes écoulées");
 }
 
 pub fn sleep(dur: Duration) {
@@ -134,8 +137,8 @@ pub fn sleep(dur: Duration) {
 }
 ```
 
-L'implementation de notre sleep est bien, mais elle nous limite a un temps specifique alors que nous avons vu qu'on a l'option de ne pas en ajouter.
-Revenons maintenant a notre fonction wait et enlevon le timeout.
+L'implémentation de notre `sleep` est bien, mais elle nous limite à un temps spécifique alors que nous avons vu qu'on a l'option de ne pas en ajouter.
+Revenons maintenant à notre fonction `wait` et enlevons le _timeout_.
 
 ```rs
 pub fn wait(a: &AtomicU32, expected: u32) {
@@ -151,7 +154,7 @@ pub fn wait(a: &AtomicU32, expected: u32) {
 }
 ```
 
-Maintenant, notre fonction depend qu'un autre thread la reveille pour continuer. Pour cela, nous allons utiliser
+Maintenant, notre fonction dépend qu'un autre thread la réveille pour continuer. Pour cela, nous allons utiliser :
 
 ```console
 FUTEX_WAKE(2const)
@@ -164,14 +167,14 @@ pub fn wake(a: &AtomicU32, th_count: u32) {
             libc::SYS_futex,
             a as *const AtomicU32,
             libc::FUTEX_WAKE,
-            th_count, // Le nombre de thread a reveiller
+            th_count, // Le nombre de thread a réveiller
         );
     }
 }
 
 ```
 
-On peut maintenant utiliser les 2 fonction en paire.
+On peut maintenant utiliser les 2 fonctions en paire.
 
 ```rs
 use std::io::{Write, stdin, stdout};
@@ -196,14 +199,14 @@ fn main() {
     while a.load(Acquire) == 0 {
         wait(&a, 0);
     }
-    println!("thread principale reveille!");
+    println!("thread principale réveillé!");
 }
 ```
 
-Dans ce code, le thread principale en spawn un nouveau puis s'endord. Ensuite, le spawned thread attend une entree utilisateur pour appeler changer la valeur de l'atomic pour qu'elle ne soit pas egal a la condition du wait, puis, reveille le main thread. Notez que le wait du thread principale est dans une boucle par chance qu'il se reveille sans que l'on ne veuille, la condition du while loop le remet directement en someil.
+Dans ce code, le thread principal en _spawne_ un nouveau puis s'endort. Ensuite, le _spawned thread_ attend une entrée utilisateur pour changer la valeur de l'atomique afin qu'elle ne soit plus égale à la condition du wait, puis réveille le _main thread_. Notez que le wait du thread principal est dans une boucle ; au cas où il se réveillerait sans qu'on ne le veuille, la condition de la boucle while le remet directement en sommeil.
 
 Comme dernier exercice, nous allons utiliser FUTEX_WAIT_BITSET(2const) et FUTEX_WAKE_BITSET(2const).
-Ces derniers sont identique a FUTEX_WAIT(2const) et FUTEX_WAKE(2const), mais rajoute un flag qui permet de seulement reveiller certains threads qui le suporte. Pour se faire reveiller, ces threads doivent partager au moin 1 bit du flag utiliser dans le wake. Voici l'implementation.
+Ces derniers sont identiques à FUTEX_WAIT(2const) et FUTEX_WAKE(2const), mais ajoutent un _flag_ qui permet de seulement réveiller certains threads qui le supportent. Pour se faire réveiller, ces threads doivent partager au moins 1 bit du _flag_ utilisé dans le wake. Voici l'implémentation.
 
 ```rs
 pub fn wait_bitset(a: &AtomicU32, expected: u32, mask: u32) {
@@ -233,11 +236,12 @@ pub fn wake_bitset(a: &AtomicU32, th_count: u32, mask: u32) {
         );
     }
 }
+
 ```
 
-Rapellez vous que pour que wake_bitset reveille wait_bitset, ils doivent partager un bit. Un wake_bitset(0b110010**1**0) va reveiller un wait_bitset(0b001100**1**0), mais pas un wait_bitset(0b00110101).
+Rappelez-vous que pour que wake_bitset réveille wait_bitset, ils doivent partager un bit. Un wake_bitset(..., 0b110010**1**0) va réveiller un wait_bitset(..., 0b001100**1**0), mais pas un wait_bitset(..., 0b00110101).
 
-Pour voir cette distinction, nous allons creer 2 threads avec les bitsets 1 (0b00000001) et 2 (0b00000010) et les reveiller un apres l'autre.
+Pour voir cette distinction, nous allons créer 2 threads avec les _bitsets_ `1` (0b00000001) et `2` (0b00000010) et les réveiller un après l'autre.
 
 ```rs
 fn main() {
@@ -252,7 +256,7 @@ fn main() {
             while a.load(Acquire) == 0 {
                 wait_bitset(&a, 0, n);
             }
-            println!("Thread {} reveille", n);
+            println!("Thread {} réveillé", n);
             awake_threads.fetch_add(1, Release);
         });
     }
@@ -260,7 +264,7 @@ fn main() {
     let mut input = String::new();
     while threads_awake.load(Acquire) < 2 {
         input.clear();
-        println!("Numero du thread a reveiller: ");
+        println!("Numero du thread a réveiller: ");
         stdin().read_line(&mut input).unwrap();
 
         if let Ok(num) = input.trim().parse::<u32>() {
@@ -270,54 +274,55 @@ fn main() {
         }
     }
 
-    println!("tout les threads sont eveilee");
+    println!("tout les threads sont éveillée");
 }
 ```
 
-On peut maintenant reveiller les threads qu'on veut sur demande.
+On peut maintenant réveiller les threads qu'on veut sur demande.
 
 ```console
-Numero du thread a reveiller:
+Numero du thread a réveiller:
 1
-Thread 1 reveille
-Numero du thread a reveiller:
+Thread 1 réveillé
+Numero du thread a réveiller:
 2
 Thread 2 reveillee
-tous les threads sont eveilee
+tous les threads sont éveilée
 ```
 
-On peut vien evidament les reveiller dans le l'ordre inverse
+On peut bien évidemment les réveiller dans l'ordre inverse :
 
 ```console
-Numero du thread a reveiller:
+Numero du thread a réveiller:
 2
-Thread 2 reveille
-Numero du thread a reveiller:
+Thread 2 réveillé
+Numero du thread a réveiller:
 1
-Thread 1 reveillee
-tous les threads sont eveilee
+Thread 1 réveillée
+tous les threads sont éveilée
 ```
 
 {{< box >}}
+
 ## Bonus
 
-Vu que le bitset flag peut contenir plusieurs bits a 1, on peut aussi reveiller les 2 threads en meme temps!
-En utilisant 3 comme flag, on obtient 0b00000011 ce qui correspond au flag 1 et 2.
+Vu que le _flag bitset_ peut contenir plusieurs bits à 1, on peut aussi réveiller les 2 threads en même temps !
+En utilisant `3` comme _flag_, on obtient 0b00000011, ce qui correspond aux _flags_ 1 et 2.
 
-ne pas oublier d'augmenter le nombre de threads a reveiller a 2
+Ne pas oublier d'augmenter le nombre de threads à réveiller à 2 :
 
 ```rs
 wake_bitset(&a, 2, num);
 ```
 
 ```console
-Numero du thread a reveiller:
+Numero du thread a réveiller:
 3
-Thread 1 reveille
-Thread 2 reveille
-tout les threads sont eveilee
+Thread 1 réveillé
+Thread 2 réveillé
+tout les threads sont éveillée
 ```
 
 {{< /box >}}
 
-[code source de l'atelier 3](https://github.com/SimonDaign0/TechnoEmergenteRustThreading/blob/main/ateliers/atelier3/src/main.rs)
+[code complet de l'atelier 3](https://github.com/SimonDaign0/TechnoEmergenteRustThreading/blob/main/ateliers/atelier3/src/main.rs)

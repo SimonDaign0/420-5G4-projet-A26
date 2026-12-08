@@ -3,33 +3,33 @@ title = "Chapitre 3. POSIX et Futex"
 weight = 4
 +++
 
-Dans ce chapitre nous allons voir brievement comment notre langage de programation peut communiquer avec le systeme d'exploitation pour performer des operations avec les threads. Il va etre le plus cours et concit possible pour qu'on puisse directement explorer le sujet en faisant l'atelier assiste du manuel linux.
+Dans ce chapitre, nous allons voir brièvement comment notre langage de programmation peut communiquer avec le système d'exploitation pour performer des opérations avec les threads. Il va être le plus court et concis possible pour qu'on puisse directement explorer le sujet en faisant l'atelier assisté du manuel Linux.
 
-## Posix
+## POSIX
 
-Pour parler avec le systeme d'exploitation, un programme doit generallement appeller certaines instructions du processeur qui s'appelle syscall sur cetaines architectures. Par exemple, voici comment imprimer "Hello world" a la console sur x86_64_linux en assembleur asm.
+Pour parler avec le système d'exploitation, un programme doit généralement appeler certaines instructions du processeur qui s'appellent littéralement syscall sur certaines architectures. Par exemple, voici comment imprimer "Hello, world!\n" à la console sur x86_64 Linux en assembleur (asm) :
 
 ```asm
 global _start
 
 _start:
-    mov rax, 1          ; instruction ecriture
-    mov rdi, 1          ; stdout
-    mov rsi, msg        ; l'adresse du string
-    mov rdx, 15         ; la longueur du string
+    mov rax, 1                  ; instruction écriture
+    mov rdi, 1                  ; stdout
+    mov rsi, msg                ; l'adresse du string
+    mov rdx, 15                 ; la longueur du string
     syscall
 
-    mov rax, 60         ; sys_exit
+    mov rax, 60                 ; sys_exit
     syscall
 
-msg: .asciz "Hello, world!\n" ; le string
+msg: .asciz "Hello, world!\n"   ; le string
 ```
 
-Heureusement, nous n'avons pas besoin d'ecrire chacun de nos syscalls en assembleur (Meme si rust supporte l'assembleur comme `std::arch::asm`). Grace au standard POSIX (Portable Operating System Interface), les systeme d'exploitation Unix supporte des fonctions standardisee qui permette certains syscalls directe comme open(). Linux etant un system Unix suporte la libraire C `libc` qui est standardisee par POSIX et offre l'interface plus haut niveau. Pour plus d'information sur POSIX, vous pouvez ouvrir un terminal sur linux et ouvrir directement le manuel en entrant `man posix`.
+Heureusement, nous n'avons pas besoin d'écrire chacun de nos syscalls en assembleur (même si Rust supporte l'assembleur avec std::arch::asm). Grâce au standard POSIX (Portable Operating System Interface), les systèmes d'exploitation Unix supportent des fonctions standardisées qui permettent certains syscalls directs comme open(). Linux étant un système Unix, il supporte la librairie C libc qui est standardisée par POSIX et offre une interface plus haut niveau.
 
-Vu que libc ne fait pas parti de la `std` de rust, nous pouvons l'importer en tant que crate externe avec `cargo add libc`.
+Vu que libc ne fait pas partie de la std de Rust, nous pouvons l'importer en tant que crate externe avec la commande `cargo add libc`.
 
-/cargo.toml
+**Cargo.toml**
 
 ```toml
 [dependencies]
@@ -38,7 +38,7 @@ libc = "0.2.191"
 
 ## Futex
 
-Pour manipuler les threads, on peut utiliser specifiquement le Futex syscall. Si on ouvre la page du manuel sur les futex en entrant `man futex` dans un terminal, on peut voir quelque foncitonalitees.
+Pour manipuler les threads, on peut utiliser spécifiquement le syscall Futex. Si on ouvre la page du manuel sur les futex en entrant la commande `man futex` dans un terminal, on peut voir quelques fonctionnalités :
 
 ```console
     FUTEX_WAIT(2const)
@@ -51,6 +51,6 @@ Pour manipuler les threads, on peut utiliser specifiquement le Futex syscall. Si
     FUTEX_WAKE_BITSET(2const)
 ```
 
-allons essayer directement d'experimenter avec celle-ci dans
+Allons essayer directement d'expérimenter avec celles-ci dans :
 
-### [Atelier 3. Futex](../ateliers/at3)
+## [Atelier 3. Futex](../ateliers/at3)

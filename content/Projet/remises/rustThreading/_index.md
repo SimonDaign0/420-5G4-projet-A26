@@ -7,7 +7,7 @@ author = 'Simon Daigneault'
 
 > [!info]
 > Projet fait par Simon Daigneault.
-> Ce projet a été produit par une source 100% organique (moi), de la recherche à l'implémentation jusqu'à l'écriture. Aucune IA n'a été utilisée en dehors de la Veille technologique et de la correction des fautes syntaxiques de français.
+> Ce projet a été produit par une source 100 % organique (moi), de la recherche à l'implémentation jusqu'à l'écriture. Aucune IA n'a été utilisée en dehors de la Veille technologique, des petites animations visuelles et de la correction des fautes de français.
 
 ## Présentation du projet
 
