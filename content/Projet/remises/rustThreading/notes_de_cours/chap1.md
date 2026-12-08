@@ -269,6 +269,6 @@ Si on roule ce programme, on réalise qu'il ne termine jamais. Thread 1 prend `a
 
 Pour mieux digérer l'information, un petit atelier nous attend pour tester les nouvelles compétences acquises.
 
-### [Atelier 1.](../ateliers/at1)
+### [Atelier 1. Gestionnaire d'événements](../ateliers/at1)
 
 ### [Chapitre 2. Les atomics](./chap2)

@@ -190,6 +190,6 @@ compteur: 11
 ```
 {{< /box >}}
 
-[code complet de l'atelier 1](https://github.com/SimonDaign0/TechnoEmergenteRustThreading/blob/main/ateliers/atelier1/src/main.rs)
+### [code complet de l'atelier 1](https://github.com/SimonDaign0/TechnoEmergenteRustThreading/blob/main/ateliers/atelier1/src/main.rs)
 
-### [Chapitre 2. Les atomics](./chap2)
+### [Chapitre 2. Les atomics](../notes_de_cours/chap2)

@@ -51,4 +51,6 @@ Pour manipuler les threads, on peut utiliser specifiquement le Futex syscall. Si
     FUTEX_WAKE_BITSET(2const)
 ```
 
-allons essayer directement d'experimenter avec celle-ci dans [atelier 3](../ateliers/at3)
+allons essayer directement d'experimenter avec celle-ci dans
+
+### [Atelier 3. Futex](../ateliers/at3)
