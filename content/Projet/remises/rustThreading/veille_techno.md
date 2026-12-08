@@ -49,12 +49,12 @@ La réponse du LLM fait gagner énormément de temps en pointant directement ver
 
 Les informations principales sur le fonctionnement des _threads_, des _mutex_ ainsi que des autres concepts de bas niveau proviennent des chapitres 1, 2, 3 et 8 du livre [_Rust Atomics and Locks_](https://marabos.nl/atomics/) de Mara Bos.
 
-Les syscalls linux pour les Futex sont bassee sur les pages `Futex` du Linux man 2.13.3.
+Les syscalls Linux pour les futex sont basés sur les pages futex du manuel Linux 2.13.3 (`man 2 futex`).
 
-Certains exemples d'implementations s'appuient sur la [_Rust Standard Library_](https://doc.rust-lang.org/std/).
+Certains exemples d'implémentations s'appuient sur la [_Rust Standard Library_](https://doc.rust-lang.org/std/).
 
 ## 4. Synthèse
 
 Cette veille technologique a permis de trouver un point d'entrée solide sur les aspects pratiques et théoriques du multithreading en Rust. Elle a également permis de résumer les sections les plus pertinentes de la source principale et de suggérer un plan d'étude.
 
-[Table des matieres](./notes_de_cours)
+[Table des matières](./notes_de_cours)
