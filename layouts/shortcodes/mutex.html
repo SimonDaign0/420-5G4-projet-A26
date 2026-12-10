@@ -1,0 +1,544 @@
+<div class="mutex-sim" id="mutex-sim-{{ .Ordinal }}">
+    <div class="mutex-controls">
+        <button type="button" data-action="main">Lecture</button>
+        <button type="button" data-action="step">Pas à pas</button>
+    </div>
+
+    <div class="mutex-stage" data-role="stage">
+        <div class="mutex-threads">
+            <div class="thread-card" data-thread="1">
+                <div class="thread-name">Thread 1</div>
+                <div class="thread-state" data-role="t1-sub">Inactif</div>
+            </div>
+            <div class="thread-card" data-thread="2">
+                <div class="thread-name">Thread 2</div>
+                <div class="thread-state" data-role="t2-sub">Inactif</div>
+            </div>
+            <div class="thread-card" data-thread="3">
+                <div class="thread-name">Thread 3</div>
+                <div class="thread-state" data-role="t3-sub">Inactif</div>
+            </div>
+        </div>
+
+        <div class="mutex-lock-box" data-role="lock-box">
+            <div class="lock-title">Mutex &amp; Garde</div>
+            <div class="lock-status unlocked" data-role="lock-status">
+                Déverrouillé
+            </div>
+            <div class="lock-owner" data-role="lock-owner">
+                Propriétaire : aucun
+            </div>
+            <div class="resource-box" data-role="resource-box">
+                <div class="resource-label">Section critique</div>
+                <div class="resource-val" data-role="resource-val">0</div>
+            </div>
+        </div>
+
+        <div class="mutex-queue-box">
+            <div class="queue-title">File d'attente (endormis)</div>
+            <div class="queue-list" data-role="queue-list">
+                <span class="queue-empty">Vide</span>
+            </div>
+        </div>
+    </div>
+
+    <div class="mutex-readout">
+        <div>
+            <strong>État du verrou :</strong>
+            <code data-role="read-lock">Déverrouillé</code>
+        </div>
+        <div>
+            <strong>Valeur partagée :</strong>
+            <code data-role="read-val">0</code>
+        </div>
+        <div class="log" data-role="log"></div>
+    </div>
+</div>
+
+<style>
+    .mutex-sim {
+        border: 1px solid #d0d7de;
+        border-radius: 10px;
+        padding: 1rem;
+        margin: 1.5rem 0;
+        font-family:
+            system-ui,
+            -apple-system,
+            sans-serif;
+        background: #fafbfc;
+        color: #1f2328;
+    }
+    .mutex-controls {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem 1rem;
+        align-items: center;
+        margin-bottom: 1rem;
+    }
+    .mutex-controls button {
+        padding: 0.35rem 0.75rem;
+        border: 1px solid #8c959f;
+        border-radius: 6px;
+        background: #fff;
+        cursor: pointer;
+        font-size: 0.9rem;
+    }
+    .mutex-controls button:hover:not(:disabled) {
+        background: #f3f4f6;
+    }
+    .mutex-controls button:disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+    }
+    .mutex-stage {
+        position: relative;
+        display: grid;
+        grid-template-columns: 140px minmax(200px, 1fr) 150px;
+        align-items: center;
+        gap: 0.75rem;
+        padding: 1.15rem 0.75rem;
+        border: 1px dashed #b6c2cf;
+        border-radius: 10px;
+        background: #fff;
+        margin-bottom: 1rem;
+    }
+    .mutex-threads {
+        display: flex;
+        flex-direction: column;
+        gap: 0.5rem;
+    }
+    .thread-card {
+        border-radius: 8px;
+        padding: 0.5rem;
+        text-align: center;
+        border: 2px solid #8c959f;
+        background: #f6f8fa;
+        color: #1f2328;
+        transition:
+            transform 240ms ease,
+            background-color 200ms ease,
+            border-color 200ms ease,
+            opacity 200ms ease;
+    }
+    .thread-name {
+        font-weight: 700;
+        font-size: 0.88rem;
+    }
+    .thread-state {
+        font-size: 0.74rem;
+        margin-top: 0.15rem;
+        opacity: 0.92;
+    }
+    .thread-card.active {
+        background: #ddf4ff;
+        border-color: #0969da;
+        color: #0550ae;
+        transform: translateX(12px) scale(1.03);
+    }
+    .thread-card.sleeping {
+        background: #fff8c5;
+        border-color: #9a6700;
+        color: #7d4e00;
+        transform: translateX(6px);
+    }
+    .thread-card.waking {
+        background: #dafbe1;
+        border-color: #1a7f37;
+        color: #116329;
+        transform: translateX(14px) scale(1.04);
+    }
+    .thread-card.exited {
+        background: #f6f8fa;
+        border-color: #d0d7de;
+        color: #6e7781;
+        opacity: 0.55;
+        transform: translateX(-6px);
+    }
+    .mutex-lock-box {
+        background: #f6f8fa;
+        border: 2px solid #8c959f;
+        border-radius: 10px;
+        padding: 0.7rem;
+        text-align: center;
+    }
+    .lock-title {
+        font-size: 0.8rem;
+        font-weight: 600;
+        color: #57606a;
+        margin-bottom: 0.35rem;
+    }
+    .lock-status {
+        display: inline-block;
+        padding: 0.2rem 0.55rem;
+        border-radius: 999px;
+        font-size: 0.8rem;
+        font-weight: 700;
+        margin-bottom: 0.35rem;
+    }
+    .lock-status.unlocked {
+        background: #dafbe1;
+        color: #116329;
+        border: 1px solid #1a7f37;
+    }
+    .lock-status.locked {
+        background: #ffebe9;
+        color: #a40e26;
+        border: 1px solid #cf222e;
+    }
+    .lock-owner {
+        font-family: ui-monospace, SFMono-Regular, monospace;
+        font-size: 0.78rem;
+        color: #1f2328;
+        margin-bottom: 0.55rem;
+    }
+    .resource-box {
+        border: 1.5px solid #8c959f;
+        border-radius: 8px;
+        background: #fff;
+        padding: 0.45rem;
+        transition:
+            border-color 200ms ease,
+            background-color 200ms ease;
+    }
+    .resource-box.protected {
+        border-color: #0969da;
+        background: #ddf4ff;
+    }
+    .resource-label {
+        font-size: 0.7rem;
+        color: #57606a;
+    }
+    .resource-val {
+        font-family: ui-monospace, SFMono-Regular, monospace;
+        font-size: 1.05rem;
+        font-weight: 700;
+    }
+    .mutex-queue-box {
+        border: 1.5px solid #d0d7de;
+        border-radius: 10px;
+        padding: 0.65rem 0.5rem;
+        background: #f6f8fa;
+        text-align: center;
+        min-height: 110px;
+    }
+    .queue-title {
+        font-size: 0.78rem;
+        font-weight: 600;
+        color: #57606a;
+        margin-bottom: 0.5rem;
+    }
+    .queue-list {
+        display: flex;
+        flex-direction: column;
+        gap: 0.35rem;
+        align-items: center;
+    }
+    .queue-pill {
+        font-family: ui-monospace, SFMono-Regular, monospace;
+        font-size: 0.78rem;
+        font-weight: 700;
+        padding: 0.25rem 0.5rem;
+        border-radius: 6px;
+        background: #fff8c5;
+        border: 1px solid #9a6700;
+        color: #7d4e00;
+        width: 100%;
+    }
+    .queue-empty {
+        font-size: 0.78rem;
+        color: #6e7781;
+    }
+    .mutex-readout .log {
+        margin-top: 0.5rem;
+        font-family: ui-monospace, SFMono-Regular, monospace;
+        font-size: 0.82rem;
+        min-height: 1.2em;
+    }
+    @media (max-width: 640px) {
+        .mutex-stage {
+            grid-template-columns: 1fr;
+            gap: 0.6rem;
+            padding: 0.85rem 0.6rem;
+        }
+        .thread-card.active,
+        .thread-card.sleeping,
+        .thread-card.waking,
+        .thread-card.exited {
+            transform: none;
+        }
+    }
+</style>
+
+<script>
+    (() => {
+        const root = document.getElementById("mutex-sim-{{ .Ordinal }}");
+        const mainBtn = root.querySelector('[data-action="main"]');
+        const stepBtn = root.querySelector('[data-action="step"]');
+        const lockStatusEl = root.querySelector('[data-role="lock-status"]');
+        const lockOwnerEl = root.querySelector('[data-role="lock-owner"]');
+        const resourceBoxEl = root.querySelector('[data-role="resource-box"]');
+        const resourceValEl = root.querySelector('[data-role="resource-val"]');
+        const queueListEl = root.querySelector('[data-role="queue-list"]');
+        const readLockEl = root.querySelector('[data-role="read-lock"]');
+        const readValEl = root.querySelector('[data-role="read-val"]');
+        const logEl = root.querySelector('[data-role="log"]');
+
+        const threadEls = {
+            1: root.querySelector('[data-thread="1"]'),
+            2: root.querySelector('[data-thread="2"]'),
+            3: root.querySelector('[data-thread="3"]'),
+        };
+        const subEls = {
+            1: root.querySelector('[data-role="t1-sub"]'),
+            2: root.querySelector('[data-role="t2-sub"]'),
+            3: root.querySelector('[data-role="t3-sub"]'),
+        };
+
+        const stepDelay = 950;
+        let stepIndex = 0;
+        let timer = null;
+        let finished = false;
+
+        const timeline = [
+            {
+                lock: "unlocked",
+                owner: null,
+                val: 0,
+                states: {
+                    1: ["idle", "Prêt"],
+                    2: ["idle", "Prêt"],
+                    3: ["idle", "Prêt"],
+                },
+                queue: [],
+                color: "#57606a",
+                msg: "Le mutex démarre déverrouillé : aucune garde active, section critique libre.",
+            },
+            {
+                lock: "locked",
+                owner: 1,
+                val: 0,
+                states: {
+                    1: ["active", "Garde acquise"],
+                    2: ["idle", "Prêt"],
+                    3: ["idle", "Prêt"],
+                },
+                queue: [],
+                color: "#0969da",
+                msg: "Thread 1 arrive et verrouille le mutex : il obtient la garde.",
+            },
+            {
+                lock: "locked",
+                owner: 1,
+                val: 1,
+                states: {
+                    1: ["active", "Modifie (val = 1)"],
+                    2: ["sleeping", "Endormi (attend)"],
+                    3: ["idle", "Prêt"],
+                },
+                queue: [2],
+                color: "#9a6700",
+                msg: "Thread 1 travaille ; Thread 2 tente lock() mais le mutex est pris -> Thread 2 s'endort.",
+            },
+            {
+                lock: "locked",
+                owner: 1,
+                val: 2,
+                states: {
+                    1: ["active", "Modifie (val = 2)"],
+                    2: ["sleeping", "Endormi (attend)"],
+                    3: ["sleeping", "Endormi (attend)"],
+                },
+                queue: [2, 3],
+                color: "#9a6700",
+                msg: "Thread 3 tente aussi lock() -> mutex occupé, Thread 3 s'endort à son tour dans la file.",
+            },
+            {
+                lock: "unlocked",
+                owner: null,
+                val: 2,
+                states: {
+                    1: ["exited", "Garde libérée / parti"],
+                    2: ["sleeping", "Endormi (attend)"],
+                    3: ["sleeping", "Endormi (attend)"],
+                },
+                queue: [2, 3],
+                color: "#1a7f37",
+                msg: "Thread 1 libère la garde (drop / unlock) et quitte la section critique.",
+            },
+            {
+                lock: "locked",
+                owner: 3,
+                val: 2,
+                states: {
+                    1: ["exited", "Terminé"],
+                    2: ["sleeping", "Endormi (attend)"],
+                    3: ["waking", "Réveillé -> Garde prise"],
+                },
+                queue: [2],
+                color: "#116329",
+                msg: "Thread 3 est réveillé par le mutex et acquiert la garde ; Thread 2 reste endormi.",
+            },
+            {
+                lock: "unlocked",
+                owner: null,
+                val: 3,
+                states: {
+                    1: ["exited", "Terminé"],
+                    2: ["sleeping", "Endormi (attend)"],
+                    3: ["exited", "Terminé (val = 3)"],
+                },
+                queue: [2],
+                color: "#0969da",
+                msg: "Thread 3 incrémente la valeur (3), libère la garde et termine.",
+            },
+            {
+                lock: "locked",
+                owner: 2,
+                val: 3,
+                states: {
+                    1: ["exited", "Terminé"],
+                    2: ["waking", "Réveillé -> Garde prise"],
+                    3: ["exited", "Terminé"],
+                },
+                queue: [],
+                color: "#116329",
+                msg: "Thread 2 est réveillé à son tour et obtient la garde du mutex.",
+            },
+            {
+                lock: "unlocked",
+                owner: null,
+                val: 4,
+                states: {
+                    1: ["exited", "Terminé"],
+                    2: ["exited", "Terminé (val = 4)"],
+                    3: ["exited", "Terminé"],
+                },
+                queue: [],
+                color: "#1f2328",
+                msg: "Thread 2 met à jour la valeur (4) et libère la garde : le mutex est à nouveau libre.",
+            },
+        ];
+
+        function syncStepButton() {
+            stepBtn.disabled = Boolean(timer) || finished;
+        }
+
+        function applyFrame(ev) {
+            const isLocked = ev.lock === "locked";
+            lockStatusEl.textContent = isLocked ? "Verrouillé" : "Déverrouillé";
+            lockStatusEl.className = `lock-status ${ev.lock}`;
+            lockOwnerEl.textContent = ev.owner
+                ? `Propriétaire : Thread ${ev.owner}`
+                : "Propriétaire : aucun";
+
+            resourceBoxEl.classList.toggle("protected", isLocked);
+            resourceValEl.textContent = String(ev.val);
+            readLockEl.textContent = isLocked
+                ? `Verrouillé (Thread ${ev.owner})`
+                : "Déverrouillé";
+            readValEl.textContent = String(ev.val);
+
+            [1, 2, 3].forEach((id) => {
+                const [cls, label] = ev.states[id];
+                threadEls[id].className = "thread-card";
+                if (cls && cls !== "idle") threadEls[id].classList.add(cls);
+                subEls[id].textContent = label;
+            });
+
+            queueListEl.innerHTML = "";
+            if (!ev.queue.length) {
+                const empty = document.createElement("span");
+                empty.className = "queue-empty";
+                empty.textContent = "Vide";
+                queueListEl.appendChild(empty);
+            } else {
+                ev.queue.forEach((id) => {
+                    const pill = document.createElement("div");
+                    pill.className = "queue-pill";
+                    pill.textContent = `Thread ${id}`;
+                    queueListEl.appendChild(pill);
+                });
+            }
+
+            logEl.style.color = ev.color;
+            logEl.textContent = ev.msg;
+        }
+
+        function stepOnce() {
+            if (stepIndex >= timeline.length || finished) {
+                stop();
+                return;
+            }
+
+            const ev = timeline[stepIndex++];
+            applyFrame(ev);
+
+            if (stepIndex >= timeline.length) {
+                stop();
+                finished = true;
+                mainBtn.textContent = "Réinitialiser";
+                syncStepButton();
+            }
+        }
+
+        function scheduleNext() {
+            clearTimeout(timer);
+            timer = setTimeout(() => {
+                timer = null;
+                if (finished || stepIndex >= timeline.length) {
+                    stop();
+                    return;
+                }
+                stepOnce();
+                if (!finished && stepIndex < timeline.length) {
+                    scheduleNext();
+                }
+            }, stepDelay);
+        }
+
+        function start() {
+            if (timer || finished) return;
+            mainBtn.textContent = "Pause";
+            stepOnce();
+            if (!finished && stepIndex < timeline.length) {
+                scheduleNext();
+            }
+            syncStepButton();
+        }
+
+        function stop() {
+            clearTimeout(timer);
+            timer = null;
+            if (!finished) {
+                mainBtn.textContent = "Lecture";
+            }
+            syncStepButton();
+        }
+
+        function reset() {
+            stop();
+            finished = false;
+            stepIndex = 0;
+            mainBtn.textContent = "Lecture";
+            applyFrame(timeline[0]);
+            syncStepButton();
+        }
+
+        mainBtn.addEventListener("click", () => {
+            if (finished) {
+                reset();
+            } else if (timer) {
+                stop();
+            } else {
+                start();
+            }
+        });
+
+        stepBtn.addEventListener("click", () => {
+            if (timer || finished) return;
+            stepOnce();
+        });
+
+        reset();
+    })();
+</script>

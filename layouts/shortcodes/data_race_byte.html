@@ -1,0 +1,332 @@
+<div class="race-sim" id="race-sim-{{ .Ordinal }}">
+    <div class="race-controls">
+        <button type="button" data-action="main">Lecture</button>
+    </div>
+
+    <div class="race-stage" data-role="stage">
+        <div class="lane-actor writer" data-role="writer">
+            <div class="actor-badge">Écrivain</div>
+            <div class="actor-sub" data-role="writer-sub">Thread A</div>
+        </div>
+
+        <div class="center-byte">
+            <div class="byte-title">Octet partagé (cible 0xB4)</div>
+            <div class="byte-bits" data-role="bits"></div>
+        </div>
+
+        <div class="lane-actor reader" data-role="reader">
+            <div class="actor-badge">Lecteur</div>
+            <div class="actor-sub" data-role="reader-sub">Thread B</div>
+        </div>
+    </div>
+
+    <div class="race-readout">
+        <div><strong>Cible :</strong> <code>0b10110100</code> (0xB4 / 180)</div>
+        <div>
+            <strong>Valeur lue :</strong> <code data-role="read-val">—</code>
+        </div>
+        <div class="log" data-role="log"></div>
+    </div>
+</div>
+
+<style>
+    .race-sim {
+        border: 1px solid #d0d7de;
+        border-radius: 10px;
+        padding: 1rem;
+        margin: 1.5rem 0;
+        font-family:
+            system-ui,
+            -apple-system,
+            sans-serif;
+        background: #fafbfc;
+        color: #1f2328;
+    }
+    .race-controls {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem 1rem;
+        align-items: center;
+        margin-bottom: 1rem;
+    }
+    .race-controls button {
+        padding: 0.35rem 0.75rem;
+        border: 1px solid #8c959f;
+        border-radius: 6px;
+        background: #fff;
+        cursor: pointer;
+        font-size: 0.9rem;
+    }
+    .race-controls button:hover {
+        background: #f3f4f6;
+    }
+    .race-stage {
+        position: relative;
+        display: grid;
+        grid-template-columns: 110px minmax(220px, 1fr) 110px;
+        align-items: center;
+        gap: 0.75rem;
+        padding: 1.25rem 0.75rem;
+        border: 1px dashed #b6c2cf;
+        border-radius: 10px;
+        background: #fff;
+        margin-bottom: 1rem;
+        overflow: hidden;
+    }
+    .lane-actor {
+        border-radius: 10px;
+        padding: 0.65rem 0.5rem;
+        text-align: center;
+        border: 2px solid transparent;
+        transition:
+            transform 260ms ease,
+            box-shadow 260ms ease,
+            border-color 200ms ease;
+        z-index: 2;
+    }
+    .lane-actor.writer {
+        background: #ddf4ff;
+        border-color: #0969da;
+        color: #0550ae;
+    }
+    .lane-actor.reader {
+        background: #ffebe9;
+        border-color: #cf222e;
+        color: #a40e26;
+    }
+    .actor-badge {
+        font-weight: 700;
+        font-size: 0.92rem;
+    }
+    .actor-sub {
+        font-size: 0.75rem;
+        margin-top: 0.2rem;
+        opacity: 0.9;
+    }
+    .center-byte {
+        background: #f6f8fa;
+        border: 2px solid #8c959f;
+        border-radius: 10px;
+        padding: 0.65rem;
+        text-align: center;
+        z-index: 1;
+    }
+    .byte-title {
+        font-size: 0.8rem;
+        font-weight: 600;
+        margin-bottom: 0.5rem;
+        color: #57606a;
+    }
+    .byte-bits {
+        display: grid;
+        grid-template-columns: repeat(8, 1fr);
+        gap: 0.3rem;
+    }
+    .bit-cell {
+        border: 1.5px solid #8c959f;
+        border-radius: 6px;
+        padding: 0.35rem 0.1rem;
+        background: #fff;
+        transition:
+            transform 160ms ease,
+            background-color 160ms ease,
+            border-color 160ms ease;
+    }
+    .bit-idx {
+        display: block;
+        font-size: 0.65rem;
+        color: #57606a;
+    }
+    .bit-val {
+        display: block;
+        font-family: ui-monospace, SFMono-Regular, monospace;
+        font-size: 1.1rem;
+        font-weight: 700;
+    }
+    .bit-cell.writing {
+        border-color: #0969da;
+        background: #ddf4ff;
+        transform: translateY(-3px);
+    }
+    .bit-cell.reading {
+        border-color: #cf222e;
+        background: #ffebe9;
+    }
+    .race-readout .log {
+        margin-top: 0.5rem;
+        font-family: ui-monospace, SFMono-Regular, monospace;
+        font-size: 0.82rem;
+        min-height: 1.2em;
+    }
+    @media (max-width: 600px) {
+        .race-stage {
+            grid-template-columns: 86px 1fr 86px;
+            gap: 0.4rem;
+            padding: 1rem 0.4rem;
+        }
+        .bit-val {
+            font-size: 0.95rem;
+        }
+    }
+</style>
+
+<script>
+    (() => {
+        const root = document.getElementById("race-sim-{{ .Ordinal }}");
+        const mainBtn = root.querySelector('[data-action="main"]');
+        const bitsEl = root.querySelector('[data-role="bits"]');
+        const writerEl = root.querySelector('[data-role="writer"]');
+        const readerEl = root.querySelector('[data-role="reader"]');
+        const writerSub = root.querySelector('[data-role="writer-sub"]');
+        const readerSub = root.querySelector('[data-role="reader-sub"]');
+        const readValEl = root.querySelector('[data-role="read-val"]');
+        const logEl = root.querySelector('[data-role="log"]');
+
+        const stepDelay = 650;
+        let currentBits = [0, 0, 0, 0, 0, 0, 0, 0];
+        let stepIndex = 0;
+        let timer = null;
+        let finished = false;
+
+        // Ends right when the reader performs the torn read so the state freezes on corruption
+        const timeline = [
+            {
+                actor: "write",
+                bit: 0,
+                val: 1,
+                msg: "L'écrivain approche par la gauche -> écrit le bit 7 = 1",
+            },
+            {
+                actor: "write",
+                bit: 1,
+                val: 0,
+                msg: "L'écrivain écrit le bit 6 = 0",
+            },
+            {
+                actor: "write",
+                bit: 2,
+                val: 1,
+                msg: "L'écrivain écrit le bit 5 = 1",
+            },
+            {
+                actor: "write",
+                bit: 3,
+                val: 1,
+                msg: "L'écrivain écrit le bit 4 = 1 (à mi-chemin dans l'octet)",
+            },
+            {
+                actor: "read",
+                msg: "Le lecteur lit pendant l'écriture -> lecture déchirée (torn read), figé sur la corruption !",
+            },
+        ];
+
+        function setPositions(state) {
+            const writerEngaged = "translateX(18px) scale(1.04)";
+            const writerParked = "translateX(0px) scale(1)";
+            const readerEngaged = "translateX(-18px) scale(1.04)";
+            const readerParked = "translateX(0px) scale(1)";
+
+            if (state === "write") {
+                writerEl.style.transform = writerEngaged;
+                readerEl.style.transform = readerParked;
+            } else if (state === "read-mid-write") {
+                writerEl.style.transform = writerEngaged;
+                readerEl.style.transform = readerEngaged;
+            } else {
+                writerEl.style.transform = writerParked;
+                readerEl.style.transform = readerParked;
+            }
+        }
+
+        function renderBits(activeIdx = null, mode = null) {
+            bitsEl.innerHTML = "";
+            currentBits.forEach((b, i) => {
+                const cell = document.createElement("div");
+                cell.className = "bit-cell";
+                if (i === activeIdx && mode) cell.classList.add(mode);
+                cell.innerHTML = `<span class="bit-idx">b${7 - i}</span><span class="bit-val">${b}</span>`;
+                bitsEl.appendChild(cell);
+            });
+        }
+
+        function stepOnce() {
+            if (stepIndex >= timeline.length || finished) {
+                stop();
+                return;
+            }
+
+            const ev = timeline[stepIndex++];
+            if (ev.actor === "write") {
+                currentBits[ev.bit] = ev.val;
+                setPositions("write");
+                writerSub.textContent = `Écrit b${7 - ev.bit} = ${ev.val}`;
+                readerSub.textContent = "À droite";
+                logEl.style.color = "#0969da";
+                logEl.textContent = ev.msg;
+                renderBits(ev.bit, "writing");
+            } else {
+                const binStr = currentBits.join("");
+                const decVal = parseInt(binStr, 2);
+                const hexVal =
+                    "0x" + decVal.toString(16).toUpperCase().padStart(2, "0");
+
+                stop();
+                finished = true;
+                mainBtn.textContent = "Réinitialiser";
+                setPositions("read-mid-write");
+                writerSub.textContent = "Figé (mi-écriture)";
+                readerSub.textContent = `Figé : lu ${hexVal}`;
+                readValEl.textContent = `0b${binStr} (${hexVal} / ${decVal})`;
+                logEl.style.color = "#cf222e";
+                logEl.textContent = ev.msg;
+                renderBits(null, null);
+                bitsEl
+                    .querySelectorAll(".bit-cell")
+                    .forEach((c) => c.classList.add("reading"));
+            }
+        }
+
+        function start() {
+            if (timer || finished) return;
+            mainBtn.textContent = "Pause";
+            stepOnce();
+            if (!finished && stepIndex < timeline.length) {
+                timer = setInterval(stepOnce, stepDelay);
+            }
+        }
+
+        function stop() {
+            clearInterval(timer);
+            timer = null;
+            if (!finished) {
+                mainBtn.textContent = "Lecture";
+            }
+        }
+
+        function reset() {
+            stop();
+            finished = false;
+            currentBits = [0, 0, 0, 0, 0, 0, 0, 0];
+            stepIndex = 0;
+            mainBtn.textContent = "Lecture";
+            setPositions(null);
+            writerSub.textContent = "Thread A (Gauche)";
+            readerSub.textContent = "Thread B (Droite)";
+            readValEl.textContent = "—";
+            logEl.textContent = "";
+            renderBits();
+        }
+
+        mainBtn.addEventListener("click", () => {
+            if (finished) {
+                reset();
+            } else if (timer) {
+                stop();
+            } else {
+                start();
+            }
+        });
+
+        reset();
+    })();
+</script>
