@@ -137,6 +137,31 @@ pub fn sleep(dur: Duration) {
 }
 ```
 
+L'équivalent directement en C est comme suit.
+
+```C
+#include <linux/futex.h> // FUTEX_WAIT
+#include <stdint.h>      // uint32_t
+#include <stdio.h>
+#include <sys/syscall.h> // SYS_futex
+#include <time.h>        // struct timespec
+#include <unistd.h>      // syscall()
+
+typedef uint32_t u32;
+
+void futex_sleep(uint32_t dur) {
+  const struct timespec ts = {.tv_sec = dur, .tv_nsec = dur * 1000000000};
+  syscall(SYS_futex, &(u32){0}, FUTEX_WAIT, 0, &ts);
+};
+
+int main() {
+  futex_sleep(5);
+  printf("5 secondes écoulées\n");
+
+  return 0;
+}
+```
+
 L'implémentation de notre `sleep` est bien, mais elle nous limite à un temps spécifique alors que nous avons vu qu'on a l'option de ne pas en ajouter.
 Revenons maintenant à notre fonction `wait` et enlevons le _timeout_.
 
